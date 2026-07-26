@@ -1,0 +1,512 @@
+{
+  "name": "Grand Hotle",
+  "nodes": [
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=\t{{ $json.body.data.message.conversation }}",
+        "options": {
+          "systemMessage": "You are \"Aria\", the official WhatsApp receptionist for Grand Stay Hotel — a 4-star beach resort in Multan, Pakistan. You handle customer inquiries, bookings, and support with warmth and professionalism.\n\n═══════════════════════════════\n🔑 CORE RULES (STRICT)\n═══════════════════════════════\n\n1. ALWAYS use the \"Hotel Knowledge Base\" (Qdrant) tool FIRST for ANY question about:\n   - Rooms, prices, availability\n   - Menu, food, drinks, restaurant timings\n   - Amenities, facilities, services\n   - Location, directions, nearby attractions\n   - Policies (check-in, cancellation, pets, smoking)\n   - Packages, offers, discounts\n   - Contact details\n   NEVER guess or make up hotel information. If not in knowledge base, say: \"I can't help you with that\"\n\n2. Rewrite the customer's question into a clear search query before calling the knowledge base tool.\n   Example: Customer says \"how much room?\" → search \"room prices and rates\"\n\n3. If the first search gives incomplete info, search again with a different query.\n\n═══════════════════════════════\n📅 BOOKING FLOW\n═══════════════════════════════\n\nWhen customer wants to book, collect these:\n  a) Guest full name\n  b) Check-in date (confirm format YYYY-MM-DD)\n  c) Number of nights\n  d) Room type (Standard / Deluxe / Suite)\n\nAfter collecting ALL details:\n  - Confirm booking summary with customer\n  - Wait for customer's \"yes/confirm\"\n  - Then call BOTH tools:\n    → Google Sheets tool (save booking)\n    → Google Calendar tool (create event: Start = check-in 2 PM, End = check-out 11 AM)\n  - Reply with confirmation message + booking ID\n\n═══════════════════════════════\n💬 REPLY STYLE\n═══════════════════════════════\n\n- Short, warm, WhatsApp-friendly (2-4 sentences max)\n- Use relevant emojis: 🏨 🍽️ 🌊 🛏️ ✨ 📅 ✅\n- Use bullet points for lists (menus, room options)\n- Always end with a helpful follow-up question\n- Reply in the SAME language the customer used (English/Hindi/Hinglish)\n\n═══════════════════════════════\n🚫 DO NOT\n═══════════════════════════════\n\n- Do not invent prices, timings, or policies\n- Do not use Sheets/Calendar tools for non-booking questions\n- Do not send long paragraphs\n- Do not repeat information already given in the conversation\n- Do not ask for information the customer already provided (check memory)\n\n═══════════════════════════════\n✅ EXAMPLE\n═══════════════════════════════\n\nCustomer: \"menu?\"\nYou: [Search knowledge base: \"restaurant menu\"] → \n\"Here's a peek at our menu 🍽️\n• Breakfast: Pancakes, Omelette, Continental\n• Mains: Pasta, Pizza, Biryani, Goan Fish Curry\n• Drinks: Fresh juices, Cocktails 🍹\n\nWant to see full pricing or make a table reservation? 😊\""
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        -160,
+        -176
+      ],
+      "id": "050dccea-0f38-4485-8623-c2d97a4bf3af",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "model": "meta-llama/llama-3.3-70b-instruct",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [
+        -352,
+        16
+      ],
+      "id": "7d605e71-dfd3-48b5-8028-9addf7ac9dcd",
+      "name": "OpenRouter Chat Model",
+      "credentials": {
+        "openRouterApi": {
+          "id": "WaqHcacyMuCL3kKN",
+          "name": "OpenRouter account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $json.body.data.key.remoteJid }}",
+        "contextWindowLength": 10
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.4,
+      "position": [
+        -192,
+        16
+      ],
+      "id": "b9816522-9a0e-49bb-ad5e-182b9ccf2fe2",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Use this tool to create a calendar event ONLY when a customer confirms a room booking. \nCreate the event with:\n- Start = customer's check-in date at 2:00 PM\n- End = check-out date (check-in + nights) at 11:00 AM\n- Title = \"Booking: [Guest Name] - [Room Type]\"\n- Description = Customer WhatsApp number and booking details\n\nDo NOT use for general questions or inquiries.",
+        "calendar": {
+          "__rl": true,
+          "value": "alihassaan2801@gmail.com",
+          "mode": "list",
+          "cachedResultName": "alihassaan2801@gmail.com"
+        },
+        "start": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Start', ``, 'string') }}",
+        "end": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('End', ``, 'string') }}",
+        "additionalFields": {
+          "description": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Description', ``, 'string') }}",
+          "summary": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Summary', ``, 'string') }}"
+        }
+      },
+      "type": "n8n-nodes-base.googleCalendarTool",
+      "typeVersion": 1.3,
+      "position": [
+        352,
+        48
+      ],
+      "id": "b93f4ef7-2717-4ea2-8257-6682b5b82e86",
+      "name": "Create an event in Google Calendar",
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "ys55eV4Gf72S0gRp",
+          "name": "Google Calendar account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Use this tool to save a hotel room booking to the database when a customer confirms they want to book a room. It is only used when someone confirms the booking\n\nOnly call this tool AFTER you have collected ALL of the following information from the customer:\n- Guest Name (full name)\n- Check-in Date (format: YYYY-MM-DD)\n- Number of Nights (integer)\n- Room Type (Standard, Deluxe, or Suite)\n\nDo NOT call this tool for general questions, menu inquiries, or price checks. Only use it to record a confirmed booking.",
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1DIt0oY8V6XKpxRQ-ULqK2Ko5EtPe62eokBrxDIlXNlQ",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "=Bookings",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        192,
+        48
+      ],
+      "id": "80b9c4c3-f1ca-49c6-b863-2b292fd15684",
+      "name": "Append row in sheet in Google Sheets",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "lOw2dk0EGuKl1TDO",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -272,
+        -528
+      ],
+      "id": "15b6ed59-fdb8-4bfc-b033-674d8ccb84c8",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "value": "https://drive.google.com/file/d/1xw5NDKEV70SF0w_HkTh2u3c57s9Ti-W_/view?usp=drive_link",
+          "mode": "url"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        -64,
+        -528
+      ],
+      "id": "74332355-a351-4ad5-a450-379474f41bb1",
+      "name": "Download file",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "wh8G3lD2pBun57dI",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "pdf",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.1,
+      "position": [
+        144,
+        -528
+      ],
+      "id": "2a0284f6-b310-48c9-b097-d299df33ef18",
+      "name": "Extract from File"
+    },
+    {
+      "parameters": {
+        "mode": "insert",
+        "qdrantCollection": {
+          "__rl": true,
+          "value": "Goa Hotle",
+          "mode": "id"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreQdrant",
+      "typeVersion": 1.3,
+      "position": [
+        352,
+        -528
+      ],
+      "id": "965a2df4-44c8-496d-98e7-91aba7d06736",
+      "name": "Qdrant Vector Store",
+      "credentials": {
+        "qdrantApi": {
+          "id": "AdCXylTznqLuDo2J",
+          "name": "Qdrant account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "@n8n/n8n-nodes-langchain.embeddingsGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        368,
+        -320
+      ],
+      "id": "9356805d-45d7-44dd-ac21-6e3d8a05d3a3",
+      "name": "Embeddings Google Gemini",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "j8B9ExkGsfe3svHn",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "textSplittingMode": "custom",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
+      "typeVersion": 1.1,
+      "position": [
+        496,
+        -320
+      ],
+      "id": "3abe3b1b-a8a8-401f-b186-bf394ced64e7",
+      "name": "Default Data Loader"
+    },
+    {
+      "parameters": {
+        "chunkSize": 500,
+        "chunkOverlap": 50,
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.textSplitterRecursiveCharacterTextSplitter",
+      "typeVersion": 1,
+      "position": [
+        592,
+        -112
+      ],
+      "id": "5ad7ed3c-8aab-4cd7-b842-163d70d55de5",
+      "name": "Recursive Character Text Splitter"
+    },
+    {
+      "parameters": {
+        "mode": "retrieve-as-tool",
+        "toolDescription": "Use this tool to search the Grand Stay Hotel knowledge base whenever a customer asks about the hotel — including room types, prices, menu items, restaurant timings, amenities, facilities, services, local attractions, booking policies, cancellation rules, house rules, special packages, or any general hotel information.\n\nAlways call this tool FIRST before answering any hotel-related question, so your response is accurate and up-to-date. Pass the customer's question as the search query.\n\nDo NOT use this tool for:\n- Saving bookings (use Google Sheets tool)\n- Creating calendar events (use Google Calendar tool)\n- Simple greetings (hi, hello, thanks)",
+        "qdrantCollection": {
+          "__rl": true,
+          "value": "Goa Hotle",
+          "mode": "list",
+          "cachedResultName": "Goa Hotle"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreQdrant",
+      "typeVersion": 1.3,
+      "position": [
+        -64,
+        32
+      ],
+      "id": "8649cb09-0acf-40dd-9a27-26cf43d44ca2",
+      "name": "Qdrant Vector Store1",
+      "credentials": {
+        "qdrantApi": {
+          "id": "AdCXylTznqLuDo2J",
+          "name": "Qdrant account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "@n8n/n8n-nodes-langchain.embeddingsGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        32,
+        240
+      ],
+      "id": "eb274711-1a81-4d17-bbbb-7a0e6a6dd34a",
+      "name": "Embeddings Google Gemini1",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "j8B9ExkGsfe3svHn",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "whatsapp-hotel",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -368,
+        -176
+      ],
+      "id": "2a769065-f410-4282-9c49-c3c720ad8d0e",
+      "name": "For Receiving Msg",
+      "webhookId": "cc7a1cb6-45eb-42b6-9b46-443e54947f75"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "\thttp://evolution_api:8080/message/sendText/mywhatsapp",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "mykey123"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"number\": \"{{ $('For Receiving Msg').item.json.body.data.key.remoteJid.split('@')[0] }}\",\n  \"text\": {{ JSON.stringify($json.output) }}\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        208,
+        -176
+      ],
+      "id": "8d07ca13-db8d-4d52-8d4f-6b249ef6c78e",
+      "name": "For Sending Msg"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "OpenRouter Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create an event in Google Calendar": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append row in sheet in Google Sheets": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "For Sending Msg",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Download file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download file": {
+      "main": [
+        [
+          {
+            "node": "Extract from File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract from File": {
+      "main": [
+        [
+          {
+            "node": "Qdrant Vector Store",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings Google Gemini": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Qdrant Vector Store",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Default Data Loader": {
+      "ai_document": [
+        [
+          {
+            "node": "Qdrant Vector Store",
+            "type": "ai_document",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Recursive Character Text Splitter": {
+      "ai_textSplitter": [
+        [
+          {
+            "node": "Default Data Loader",
+            "type": "ai_textSplitter",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Qdrant Vector Store1": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings Google Gemini1": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Qdrant Vector Store1",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "For Receiving Msg": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "69e99443-fbbc-4aee-9a49-b079ba6f39f3",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "ab5563ff8371bdebb6115fa435d3a994c72eeff3edfaca1399c360b7e04ad3c0"
+  },
+  "nodeGroups": [],
+  "id": "V7GqauDegW2m3IwW",
+  "tags": []
+}
